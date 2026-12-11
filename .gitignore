@@ -1,0 +1,7 @@
+transcripts/
+.venv/
+__pycache__/
+models/
+*.wav
+CLAUDE.md
+docs/NOTES.md

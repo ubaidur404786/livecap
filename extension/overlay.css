@@ -1,0 +1,38 @@
+:host { all: initial; }
+.box {
+  position: fixed; left: 50%; bottom: 8%; transform: translateX(-50%);
+  max-width: 80vw; width: max-content; padding: 0.25em 0.6em; border-radius: 6px;
+  background: rgba(0, 0, 0, 0.72); color: #fff; text-align: center;
+  font: 600 22px/1.35 system-ui, sans-serif; text-shadow: 0 1px 2px #000;
+  cursor: move; user-select: none; z-index: 2147483647; pointer-events: auto;
+}
+.box.hidden { display: none; }
+/* Two lines max; overflow is cut at the TOP so the newest words stay visible. */
+.line { display: flex; flex-direction: column; justify-content: flex-end; max-height: 2.7em; overflow: hidden; }
+.partial { opacity: 0.75; font-style: italic; }
+.status { font-size: 0.7em; color: #ffcc80; }
+.status:empty { display: none; }
+.status.busy::after { content: ""; animation: dots 1.2s steps(4) infinite; }
+@keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+.bar { height: 4px; margin: 5px 0 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); overflow: hidden; min-width: 220px; }
+.bar.hidden { display: none; }
+.bar i { display: block; height: 100%; width: 0; background: #4fc3f7; transition: width 0.15s linear; }
+.w { opacity: 0.45; transition: opacity 0.08s; }
+.w.said { opacity: 1; }
+.en { color: #ffe082; font-weight: 500; font-size: 0.9em; margin-top: 2px; }
+.en:empty { display: none; }
+.box[data-show="orig"] .en { display: none; }
+.box[data-show="en"] .line { display: none; }
+.box[data-show="en"] .en { color: #fff; font-weight: 600; font-size: 1em; }
+.status.alert { font-size: 0.9em; color: #ff8a80; }
+.cc {
+  position: fixed; z-index: 2147483647; pointer-events: auto; cursor: pointer;
+  font: 700 13px/1 system-ui, sans-serif; color: #fff; letter-spacing: 0.5px;
+  padding: 6px 8px; border: 1.5px solid rgba(255, 255, 255, 0.85); border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+}
+.cc:hover { background: rgba(0, 0, 0, 0.8); }
+.cc.on { background: #e53935; border-color: #e53935; }
+.cc.loading { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.5; } }
+.cc.hidden { display: none; }

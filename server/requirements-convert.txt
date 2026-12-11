@@ -1,0 +1,5 @@
+# Only needed once, to build the Opus-MT translation model
+transformers==5.27.0
+torch
+sentencepiece==0.2.3
+ctranslate2==4.9.2

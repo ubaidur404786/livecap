@@ -1,0 +1,10 @@
+# Caption server (runtime)
+faster-whisper==1.2.1
+websockets==17.4
+numpy==2.4.6
+av==18.1.1
+ctranslate2==4.9.2
+sentencepiece==0.2.3
+# CUDA libraries for the GPU (skip if you run on CPU)
+nvidia-cublas-cu12==12.9.2.10
+nvidia-cudnn-cu12==9.29.0.40

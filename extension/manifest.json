@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "LiveCap",
+  "version": "0.1.0",
+  "description": "Live captions + English translation for any video tab, run on your own GPU.",
+  "permissions": [
+    "tabCapture",
+    "offscreen",
+    "declarativeNetRequestWithHostAccess",
+    "activeTab",
+    "scripting",
+    "storage",
+    "downloads"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "LiveCap"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "overlay.css"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "commands": {
+    "toggle-captions": {
+      "suggested_key": {
+        "default": "Alt+Shift+L"
+      },
+      "description": "Start / stop LiveCap on this tab"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.instagram.com/*",
+        "*://*.facebook.com/*",
+        "*://*.tiktok.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
