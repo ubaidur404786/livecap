@@ -1,8 +1,6 @@
 # LiveCap: Build Plan
 
 Scope: Chrome extension → live captions for Facebook / Instagram / TikTok videos → saved.
-One phase per Claude session. Start each with: "Read CLAUDE.md and do Phase N of docs/PLAN.md".
-Run `/compact` (or start a new chat) after each phase so tokens don't pile up.
 
 ## Phase 0: Setup (~20 min, you)
 - [ ] Python 3.11, NVIDIA driver; check `nvidia-smi`
