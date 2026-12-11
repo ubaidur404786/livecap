@@ -3,7 +3,7 @@
 Live captions **plus English translation** for Facebook, Instagram and TikTok videos, right on top of the video.
 Speech recognition and translation run **100% on your own PC**: no cloud, no account, no API keys.
 
-![LiveCap on a TikTok video: French caption with the English translation below](docs/screenshots/demo-tiktok.png)
+![LiveCap on an Instagram Reel: French caption with the English translation below](docs/screenshots/demo.png)
 
 - French caption on top, English translation below, word-by-word highlight
 - Click the **CC** button on any video: first captions in about 2 seconds, the rest loads in the background
