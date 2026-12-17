@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LiveCap lab (Phase 5)</title>
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; margin: 20px auto; max-width: 980px; padding: 0 16px; color: #161616; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 26px 0 8px; border-top: 1px solid #ddd; padding-top: 14px; }
+  p.note { color: #666; margin: 0 0 8px; }
+  button, select, input { font: inherit; padding: 5px 10px; margin: 2px 4px 2px 0; }
+  button { cursor: pointer; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #eee; vertical-align: top; }
+  th { color: #666; font-weight: 600; }
+  .ok { color: #1b7a3a; font-weight: 600; } .bad { color: #c62828; font-weight: 600; }
+  .big { font-size: 18px; font-weight: 700; }
+  pre { background: #f5f5f5; padding: 8px; overflow-x: auto; font-size: 12px; white-space: pre-wrap; }
+  .hyp { color: #333; } .ref { color: #888; }
+</style>
+</head>
+<body>
+<h1>LiveCap lab · Phase 5</h1>
+<p class="note">Measures what the zero-setup design depends on. Everything runs locally. Copy the results at the bottom into docs/BENCH.md.</p>
+
+<h2>1. This browser</h2>
+<table id="env"></table>
+<button id="probeOff" hidden>Check the offscreen document</button>
+
+<h2>2. Speech model on the CPU</h2>
+<p class="note">GPU is not used. Threads = CPU threads for WebAssembly.</p>
+<label>Model <select id="model"><option value="model.int8.onnx">int8 (shipped)</option></select></label>
+<label>Threads <select id="threads"></select></label>
+<button id="load">Load model</button>
+<button id="featcheck" disabled>Check features vs NeMo</button>
+<button id="first" disabled>Time first caption (5 s)</button>
+<button id="runAll" disabled>Run all clips</button>
+<button id="runLong" disabled>Run long clip</button>
+<div id="asrOut"></div>
+<table id="clipTable"></table>
+
+<h2>3. Chrome's on-device translator (fr → en)</h2>
+<button id="tr">Translate the transcripts</button>
+<div id="trOut"></div>
+
+<h2>4. Decode a video's audio in the browser</h2>
+<p class="note">Pick a downloaded Reel/TikTok (.mp4) or paste a media URL.</p>
+<input type="file" id="decFile" accept="audio/*,video/*">
+<input id="decUrl" placeholder="https://… media URL" size="50"><button id="decGo">Decode URL</button>
+<div id="decOut"></div>
+
+<h2>5. Bonus: Chrome's own on-device speech recognition</h2>
+<button id="srCheck">Check French pack</button>
+<button id="srInstall">Install French pack</button>
+<button id="srRun">Run on clip 00 (audio track)</button>
+<div id="srOut"></div>
+
+<h2>Results</h2>
+<button id="copy">Copy results as JSON</button>
+<pre id="results">{}</pre>
+
+<script type="module" src="lab.js"></script>
+</body>
+</html>

@@ -1,104 +1,91 @@
-# LiveCap: System Design (v1)
+# LiveCap design
 
-## 1. Problem
-Videos on Facebook, Instagram, TikTok and YouTube are often in a language I don't speak
-and have no captions. I want live captions (with English translation) at the bottom
-center of whatever I'm watching, instantly, free, running on my own laptop.
+French captions with English translation on Facebook, Instagram and TikTok videos.
+Everything runs **inside the Chrome extension, on the CPU**: no server, no Python, no graphics card,
+no account. Audio and text never leave the PC.
 
-## 2. Scope (one thing only)
-A **Chrome extension** for **social media videos: Facebook, Instagram, TikTok**
-(YouTube works too, for free). It captures the audio of the tab playing the video,
-shows live captions at the bottom center of the video, and **saves the captions**.
-Nothing else: no desktop app, no system-wide audio, no other features until v1 works.
-
-## 3. Architecture
+## 1. Pipeline
 
 ```
- ┌──────────────── Chrome ─────────────────┐        ┌──────── Python server (GPU) ────────┐
- │ popup.html  ── click "Start" ──┐        │        │                                     │
- │                                ▼        │        │  ws_handler                          │
- │ background.js (service worker)          │        │    │ Int16 PCM 16 kHz                │
- │   tabCapture.getMediaStreamId ─┐        │        │    ▼                                 │
- │                                ▼        │  WS    │  RingBuffer ─► VAD (Silero, built-in)│
- │ offscreen.html/js                       │ binary │    │                                 │
- │   getUserMedia(tab) → AudioContext ─────┼───────►│    ▼                                 │
- │   AudioWorklet: downmix+resample 16k    │        │  faster-whisper large-v3-turbo int8  │
- │   (also plays audio back to speakers)   │◄───────┼─── JSON {partial|final, text, lang}  │
- │        │ chrome.runtime message         │  JSON  │                                     │
- │        ▼                                │        │  transcripts/<site>_<date>.srt       │
- │ background.js ─► content.js             │        │                                     │
- │   Shadow-DOM caption box, bottom center │        └─────────────────────────────────────┘
- └─────────────────────────────────────────┘
+ CC click on a video (content.js)
+        │  the video's media URLs + its length
+        ▼
+ background.js (service worker) ── opens ──► offscreen.html / offscreen.js  (hidden page: the engine)
+                                                   │
+          ┌────────────── file mode ───────────────┤──────────── capture mode (fallback) ─────────┐
+          │ fetch the video's own media file        │ the tab's audio as it plays (tabCapture)     │
+          │ decodeAudioData → 16 kHz mono           │ pcm-worklet.js → 16 kHz chunks               │
+          └──────────────► windows cut at pauses (5 s, 10 s, then 20 s) ◄────────────────────────┘
+                                                   │
+                         engine/worker.js (Web Worker, ONNX Runtime WASM, SIMD + 4 threads)
+                           features.js  audio → 80 log-mel bands (matches NVIDIA NeMo exactly)
+                           asr.js       FastConformer French, int8 ONNX → per-frame token scores
+                           ctc.js       greedy CTC → words with times → sentences
+                                                   │
+                         Chrome Translator (on-device) → English for each sentence
+                                                   │
+ content.js ◄── {type:"final", segs:[{t0,t1,text,en,words}], done, total} ◄─┘
+   shows the sentence at video.currentTime, lights each word as it is spoken, saves .srt
 ```
 
-## 4. Components
+**File mode** (default): captions are made from the video's file, far ahead of playback, so they are
+perfectly synced. The video waits for the first window (~1 s), then plays.
+**Capture mode**: when no media file can be read (blocked or unusual format), LiveCap listens to the tab.
 
-### Extension (`extension/`)
-| File | Job |
+## 2. Key decisions
+
+| Decision | Why |
 |---|---|
-| `manifest.json` | MV3. Permissions: `tabCapture`, `offscreen`, `activeTab`, `scripting`, `storage`, `downloads`. Host: `<all_urls>` |
-| `popup.html/js` | Start/Stop button, source language (auto/manual), mode: transcribe or translate→English |
-| `background.js` | Gets the tab stream id, creates the offscreen doc, relays captions to the tab |
-| `offscreen.html/js` | Holds the MediaStream (service workers can't). Connects `source → destination` so audio still plays. Opens the WebSocket |
-| `pcm-worklet.js` | AudioWorkletProcessor: stereo→mono, 48k→16k, Float32→Int16, posts ~100 ms frames |
-| `content.js` + `overlay.css` | Shadow-DOM caption box: 2 lines, bottom center, draggable, font size setting. On `fullscreenchange` re-attaches inside `document.fullscreenElement` |
+| Run in the extension (offscreen document + worker) | The only place that needs no install. A native helper needs an installer; a cloud server costs money and sends audio away |
+| NVIDIA FastConformer French, CTC head, not Whisper | 115 M params, French only, punctuation + capitals, one pass per window (no token loop, no hallucination), word times for free. CC-BY-4.0 |
+| int8 dynamic quantization | 458 MB → 174 MB with no accuracy loss (10.2% → 10.0% WER) |
+| Model ships inside the extension | Zero download step, works offline from the first second |
+| Chrome's built-in Translator for English | 0 MB to ship, ~0.13 s per sentence, on-device |
+| Features computed in JS, matched to NeMo | The model only works on the exact features it was trained on (max diff 3.8e-5) |
+| Short windows cut at pauses | Fast first caption, and long single passes lose accuracy (13% vs 10% WER) |
+| Plain JS, no bundler; libraries vendored | MV3 forbids remote code; any developer can read it top to bottom |
 
-### Server (`server/`)
-| File | Job |
-|---|---|
-| `server.py` | `websockets` server on 127.0.0.1:8765, one session per connection |
-| `engine.py` | Wraps faster-whisper; `transcribe(audio, lang, task)` |
-| `streamer.py` | Chunking policy (below) |
-| `saver.py` | Appends every `final` caption to `transcripts/<site>_<YYYY-MM-DD_HHMM>.srt` (+ `.txt`) |
+Measured numbers: [BENCH.md](BENCH.md).
 
-### Saving captions
-- Each Start→Stop session = one file, named from the tab's site (facebook, instagram, tiktok).
-- The popup also has a **Download** button: content.js keeps the session's finals in
-  memory and saves them as `.srt` via `chrome.downloads` (works without the server's copy).
+## 3. Files
 
-## 5. Streaming policy (the core ML part)
-v1 (simple, good enough):
-1. Append incoming audio to a buffer.
-2. Every **0.8 s**, transcribe the last up to **6 s** with `vad_filter=True` → send `partial`.
-3. When VAD sees **≥ 500 ms silence** or the buffer reaches **6 s**, send `final`, keep 0.5 s overlap, reset.
-
-v2 (better): **LocalAgreement-2** (from `ufal/whisper_streaming`): only commit words that
-two consecutive passes agree on, which makes captions stable and less jumpy.
-
-Whisper settings: `beam_size=1` (speed), `condition_on_previous_text=False` (stops
-hallucination loops), `no_speech_threshold=0.6`, `language=None` (auto) or pinned,
-`task="translate"` → English output from any language.
-
-## 6. Protocol
-Client → server:
-- binary frames: Int16 little-endian PCM, 16 kHz, mono
-- text: `{"type":"config","lang":"auto|ur|es|...","task":"transcribe|translate"}`
-
-Server → client:
-```json
-{"type":"partial","text":"...","lang":"es"}
-{"type":"final","text":"...","lang":"es","t0":12.4,"t1":15.9}
-{"type":"status","state":"ready|loading|error","msg":"..."}
+```
+extension/
+  manifest.json      MV3; COOP/COEP keys unlock SharedArrayBuffer (WASM threads)
+  background.js      starts/stops jobs, opens the offscreen engine, relays captions to the tab
+  offscreen.js       the engine: get audio, cut windows, speech worker, translation
+  engine/worker.js   keeps the model loaded, transcribes windows
+  engine/asr.js      loads ONNX Runtime + model, runs it
+  engine/features.js log-mel features (NeMo-exact)
+  engine/ctc.js      CTC decoding → words, times, sentences
+  pcm-worklet.js     tab audio → 16 kHz (capture mode)
+  content.js         CC button, caption overlay, sync, .srt
+  popup.*            settings, Start/Stop, Download .srt
+  welcome.*          first-run page: one click checks the model and gets the English pack
+  model/             the int8 model + tokens + filterbank (built by tools/export_model.py)
+  vendor/ort/        ONNX Runtime Web (MIT)
+  lab/               developer benchmark page (not in the release zip)
+tools/
+  setup_export_env.sh   WSL env with NeMo (developer only, once)
+  export_model.py       NeMo → ONNX → int8 → extension/model/, with an accuracy report
+  fetch_samples.py      French test clips for the lab
+  serve_lab.py          serves extension/ with COOP/COEP for the lab
+  package.py            dist/LiveCap-<version>.zip, the one-click download
 ```
 
-## 7. Model choice (6 GB VRAM, all free)
-| Model | VRAM | Use |
-|---|---|---|
-| `large-v3-turbo` int8_float16 | ~2 GB | **default**: 99 languages, transcribe + translate to English |
-| `small` int8 | ~0.6 GB | fallback / low latency test |
+## 4. Messages
 
-Target latency: ~1–1.5 s from speech to text.
+| From → to | Message |
+|---|---|
+| content → background | `{type:"next", job, dur, urls}` caption this video · `{type:"stopFile"}` · `{type:"loaded"}` |
+| background → offscreen | `{type:"start", file:{urls,dur,task,job}}` or `{type:"start", streamId, task, sync}` · `{type:"stop"}` · `{type:"flush"}` |
+| offscreen → content (via background) | `{type:"status", state: accepted\|nofile\|done\|ready\|flushed\|error}` · `{type:"final", segs, done, total}` |
 
-## 8. Path to public launch (later)
-Other users have no GPU or Python. Options, in order:
-1. **In-browser model**: transformers.js + WebGPU Whisper (base/small) inside the
-   offscreen doc → zero install, fully private. Weaker accuracy.
-2. **Native helper**: a small installer for the Python server.
-3. Hosted GPU server: costs money, privacy issue. Avoid.
-Chrome Web Store: one-time $5 dev fee. `tabCapture` needs a clear privacy policy.
+`task` is `dual` (French + English) or `transcribe` (French only).
 
-## 9. Risks
-- Whisper hallucinates on music → VAD + thresholds; hide text if `avg_logprob < -1`.
-- Short chunks flip the detected language → let the user pin the source language.
-- Fullscreen video elements hide the overlay → re-attach to the fullscreen element.
-- DRM sites (Netflix) return silent tab audio. Out of scope.
+## 5. Limits
+
+- French audio only (the model is French). English is the only translation target.
+- File mode reads the whole media file into memory: fine for Reels and normal videos, heavy for hour-long ones.
+- A word that falls exactly on a window cut is sometimes lost.
+- English needs a Chrome with the built-in Translator (Chrome 138+). Without it, captions are French only.

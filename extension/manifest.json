@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "LiveCap",
-  "version": "0.1.0",
-  "description": "Live captions + English translation for any video tab, run on your own GPU.",
+  "version": "1.0.0",
+  "description": "French captions with English translation on Facebook, Instagram and TikTok videos. Runs on your CPU, offline, no setup.",
   "permissions": [
     "tabCapture",
     "offscreen",
@@ -17,6 +17,15 @@
   ],
   "background": {
     "service_worker": "background.js"
+  },
+  "cross_origin_embedder_policy": {
+    "value": "require-corp"
+  },
+  "cross_origin_opener_policy": {
+    "value": "same-origin"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   },
   "action": {
     "default_popup": "popup.html",
