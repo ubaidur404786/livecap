@@ -6,6 +6,26 @@ no account. Audio and text never leave your PC.
 
 ![LiveCap on an Instagram Reel: French caption with the English translation below](docs/screenshots/demo.png)
 
+## The problem → one click → solved
+
+**The problem.** Millions of short French videos on Facebook, Instagram and TikTok have no subtitles.
+If you don't speak French, you scroll past. Existing fixes need a cloud service (your audio is
+uploaded), a paid subscription, a powerful graphics card, or a technical setup.
+
+**One click.** Open the video, click the red **CC** button on it.
+
+**Solved.** About a second later the video plays with the French words *and* their English
+translation, word by word in sync with the speaker, made entirely on your own laptop.
+
+| Before | After one CC click |
+|---|---|
+| A French Reel with no subtitles | French caption + English translation, synced word by word |
+| Cloud tools upload your audio | Nothing leaves your PC |
+| Needs a GPU or a Python server | Any laptop CPU, nothing to install but the extension |
+| 5 GB of models | 174 MB, shipped inside the extension |
+
+## Features
+
 - French on top, English below, each word lights up as it is spoken
 - Click **CC** on a video: the first caption is ready in about a second, the rest are made ahead of playback
 - Works on a normal laptop: speech recognition runs **11× faster than real time on 4 CPU threads**
