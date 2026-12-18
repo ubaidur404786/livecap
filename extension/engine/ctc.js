@@ -20,7 +20,10 @@ export function decode(logp, frames, vocab, pieces, frameSec, offset = 0) {
       confSum += Math.exp(bestV); confN++;
       const p = pieces[best];
       const t = offset + f * frameSec;
-      if (p.startsWith("▁") || !cur) {          // a new word starts here
+      if (cur && /^▁[.,?!…;:]+$/.test(p)) {    // lone punctuation belongs to the word before it
+        cur.w += p.slice(1);
+        cur.t1 = t + frameSec;
+      } else if (p.startsWith("▁") || !cur) {   // a new word starts here
         cur = { w: p.replace(/^▁/, ""), t0: t, t1: t + frameSec };
         words.push(cur);
       } else {                                   // continue the current word
@@ -43,12 +46,24 @@ export function decode(logp, frames, vocab, pieces, frameSec, offset = 0) {
 }
 
 // One caption per sentence, split after . ? ! …
+// Speech without punctuation can run on for 50+ words: cap a caption at MAX_WORDS, cut at the
+// longest pause in its second half, so the French and English each stay a readable 2-3 lines.
+const MAX_WORDS = 14;
 export function sentences(words) {
   const out = [];
   let cur = [];
   for (const w of words) {
     cur.push(w);
     if (/[.?!…]["»']?$/.test(w.w)) { out.push(cur); cur = []; }
+    else if (cur.length >= MAX_WORDS) {
+      let cut = cur.length, gap = -1;
+      for (let i = cur.length >> 1; i < cur.length; i++) {
+        const g = cur[i].t0 - cur[i - 1].t1;
+        if (g > gap) { gap = g; cut = i; }
+      }
+      out.push(cur.slice(0, cut));
+      cur = cur.slice(cut);
+    }
   }
   if (cur.length) out.push(cur);
   return out.map((ws) => ({ text: ws.map((w) => w.w).join(" "), t0: ws[0].t0, t1: ws[ws.length - 1].t1, words: ws }));
